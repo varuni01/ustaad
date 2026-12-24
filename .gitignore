@@ -1,0 +1,12 @@
+# Secrets
+.env
+
+# Private planning notes: they name the unreleased model
+private/
+docs/superpowers/
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+.superpowers/

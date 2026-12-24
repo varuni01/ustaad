@@ -1,0 +1,5 @@
+sarvamai==0.1.54a1
+fastapi==0.168.4
+numpy==2.5.5
+python-dotenv==1.2.4
+upstash-redis==1.10.0
