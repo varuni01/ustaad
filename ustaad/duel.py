@@ -7,6 +7,9 @@ from ustaad.shrinker import shrink_steps
 
 CONFIRM_TRIES = 5
 CONFIRM_FAILS = 4
+# Takes that must agree. Whispering fails by chance from take to take, so it needs more.
+AGREEING = 2
+AGREEING_WHISPER = 3
 
 
 class _LimitReached(Exception):
@@ -61,17 +64,18 @@ class _Stage:
             **info,
         }
 
-    def best_of_three(self, text, purpose, kind=None, first=None):
-        """Yield attempts until two agree. Returns the failure kind, or None."""
+    def majority(self, text, purpose, kind=None, first=None):
+        """Yield attempts until enough agree. Returns the failure kind, or None."""
+        needed = AGREEING_WHISPER if self.skill == "whisper" else AGREEING
         kinds = [first["kind"]] if first else []
-        while len(kinds) < 3:
+        while len(kinds) < 2 * needed - 1:
             event = self.attempt(text, purpose)
             yield event
             kinds.append(event["kind"])
             for value in set(kinds) - {None}:
-                if kinds.count(value) == 2 and kind in (None, value):
+                if kinds.count(value) == needed and kind in (None, value):
                     return value
-            if kinds.count(None) == 2:
+            if kinds.count(None) == needed:
                 return None
         return None
 
@@ -81,7 +85,7 @@ def _shrink(stage, text, kind, found):
     steps = shrink_steps(text)
     candidate = next(steps, None)
     while candidate is not None:
-        still_fails = (yield from stage.best_of_three(candidate, "shrink", kind)) is not None
+        still_fails = (yield from stage.majority(candidate, "shrink", kind)) is not None
         yield {"type": "shrink", "text": candidate, "still_fails": still_fails}
         if still_fails:
             found["text"] = candidate
@@ -102,7 +106,7 @@ def run_duel(client, skill, lang, speaker, max_level=10, max_calls=60, should_st
             yield first
             kind = None
             if not first["passed"]:
-                kind = yield from stage.best_of_three(challenge.text, "repeat", first=first)
+                kind = yield from stage.majority(challenge.text, "repeat", first=first)
             if kind is None:
                 passed_level = level
                 history.append(challenge.text)

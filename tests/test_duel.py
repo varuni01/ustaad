@@ -121,3 +121,11 @@ def test_misheard_words_in_a_whisper_are_not_blamed_on_the_voice(monkeypatch):
     assert events[-1]["type"] == "survived"
     attempt = next(e for e in events if e["type"] == "attempt")
     assert attempt["heard"] == "कुछ और ही"
+
+
+def test_chance_based_whisper_failures_need_three_agreeing_takes(monkeypatch):
+    takes = iter([1.5, 1.5, 0.0, 0.0, 0.0])
+    monkeypatch.setattr(duel, "measure", lambda wav: {"loudness_db": -35, "longest_voiced": next(takes)})
+    events = play(FakeClient(replies=[]), skill="whisper", max_level=1)
+    assert events[-1]["type"] == "survived"
+    assert events[-2] == {"type": "level_passed", "level": 1, "flaky": True}
