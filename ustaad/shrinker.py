@@ -12,7 +12,8 @@ def _join(units):
     return re.sub(r"(<[a-z]+>) ", r"\1", re.sub(r" (</[a-z]+>)", r"\1", text, flags=re.I), flags=re.I)
 
 
-def shrink(text, still_fails, max_checks=20):
+def shrink_steps(text, max_checks=20):
+    """Yield each text to try; send back True if it still fails. Returns the smallest."""
     units = UNIT.findall(text)
     smallest, tried, chunks = text, set(), 2
     while len(units) > 1:
@@ -25,7 +26,7 @@ def shrink(text, still_fails, max_checks=20):
             if len(tried) == max_checks:
                 return smallest
             tried.add(candidate)
-            if still_fails(candidate):
+            if (yield candidate):
                 units, smallest, chunks = shorter, candidate, max(chunks - 1, 2)
                 break
         else:
@@ -33,3 +34,13 @@ def shrink(text, still_fails, max_checks=20):
                 break
             chunks = min(chunks * 2, len(units))
     return smallest
+
+
+def shrink(text, still_fails, max_checks=20):
+    steps = shrink_steps(text, max_checks)
+    try:
+        candidate = next(steps)
+        while True:
+            candidate = steps.send(still_fails(candidate))
+    except StopIteration as done:
+        return done.value
