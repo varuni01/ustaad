@@ -1,7 +1,7 @@
 """Record yourself reading the control lines. Files stay in private/human.
 
 The lines open in the browser, because Windows terminals draw Hindi badly.
-Stop at any time with Ctrl+C; running it again carries on from the next line.
+Stop at any time with Ctrl+C; running it again asks only for the missing lines.
 
 Usage: python -m scripts.record
 """
@@ -30,6 +30,12 @@ NORMAL = [
 
 PLAN = [("normal", text) for text in STYLED + NORMAL]
 PLAN += [(style, text) for style in ("whisper", "shout") for text in STYLED]
+# Can a person hold a whisper through the long lines where the voice model does not?
+PLAN += [
+    ("whisper", "माँ सो रही है इसलिए रसोई की बत्ती मत जलाना और खाना चुपचाप निकाल लेना"),
+    ("whisper", "पीछे वाली गली से निकलो क्योंकि सामने वाले मकान में कोई हमें देख रहा है"),
+]
+SILENT_BELOW = 20  # out of 32768; a real whisper is well above this
 STYLE = """
 body { max-width: 900px; margin: 40px auto; padding: 0 20px; background: #fff; color: #111;
        font-family: "Nirmala UI", "Segoe UI", sans-serif; }
@@ -51,14 +57,16 @@ def page():
     )
 
 
-def recorded(folder):
-    """Lines kept earlier, up to the first one whose audio is missing."""
-    path = folder / "lines.json"
-    lines = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    for index, line in enumerate(lines):
-        if not (folder / line["file"]).exists():
-            return lines[:index]
-    return lines
+def file_name(number):
+    return f"{number:02}-{PLAN[number - 1][0]}.wav"
+
+
+def missing(folder):
+    return [n for n in range(1, len(PLAN) + 1) if not (folder / file_name(n)).exists()]
+
+
+def is_silent(samples):
+    return len(samples) == 0 or np.sqrt((samples.astype(float) ** 2).mean()) < SILENT_BELOW
 
 
 def record():
@@ -67,31 +75,35 @@ def record():
         samplerate=RATE, channels=1, dtype="int16", callback=lambda data, *_: chunks.append(data.copy())
     ):
         input("   Recording... press Enter to stop ")
-    return np.concatenate(chunks)
+    return np.concatenate(chunks) if chunks else np.zeros((0, 1), dtype="int16")
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to Latin text
     FOLDER.mkdir(parents=True, exist_ok=True)
-    lines = recorded(FOLDER)
     guide = FOLDER / "lines.html"
     guide.write_text(page(), encoding="utf-8")
     webbrowser.open(guide.as_uri())
     print("The lines are open in your browser. Keep this window next to it.")
-    for number, (style, text) in list(enumerate(PLAN, 1))[len(lines) :]:
-        print(f"\nLine {number} of {len(PLAN)}: {style.upper()} voice")
+    for number in missing(FOLDER):
+        print(f"\nLine {number} of {len(PLAN)}: {PLAN[number - 1][0].upper()} voice")
         while True:
             input("   Press Enter to start ")
             samples = record()
-            if input("   Enter to keep, r to redo: ").strip().lower() != "r":
+            if is_silent(samples):
+                print("   The microphone recorded nothing. Please try this line again.")
+            elif input("   Enter to keep, r to redo: ").strip().lower() != "r":
                 break
-        name = f"{number:02}-{style}.wav"
-        with wave.open(str(FOLDER / name), "wb") as audio:
+        with wave.open(str(FOLDER / file_name(number)), "wb") as audio:
             audio.setnchannels(1)
             audio.setsampwidth(2)
             audio.setframerate(RATE)
             audio.writeframes(samples.tobytes())
-        lines.append({"file": name, "text": text, "style": style, "lang": "hi-IN"})
+        lines = [
+            {"file": file_name(n), "text": text, "style": style, "lang": "hi-IN"}
+            for n, (style, text) in enumerate(PLAN, 1)
+            if (FOLDER / file_name(n)).exists()
+        ]
         (FOLDER / "lines.json").write_text(json.dumps(lines, ensure_ascii=False, indent=1), encoding="utf-8")
     print("\nDone, thank you!")
 

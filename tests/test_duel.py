@@ -111,3 +111,13 @@ def test_line_whose_easy_twin_also_fails_is_set_aside_and_the_duel_goes_on():
     aside = [e for e in events if e["type"] == "set_aside"]
     assert [e["level"] for e in aside] == [1]
     assert events[-1]["type"] == "survived" and events[-1]["level"] == 10
+
+
+def test_misheard_words_in_a_whisper_are_not_blamed_on_the_voice(monkeypatch):
+    # The recogniser misheard 2 of 3 real human whispers, so its words prove nothing here.
+    monkeypatch.setattr(duel, "measure", lambda wav: {"loudness_db": -35, "longest_voiced": 0.0})
+    client = FakeClient(lambda text, call: "कुछ और ही", replies=[])
+    events = play(client, skill="whisper", max_level=3)
+    assert events[-1]["type"] == "survived"
+    attempt = next(e for e in events if e["type"] == "attempt")
+    assert attempt["heard"] == "कुछ और ही"

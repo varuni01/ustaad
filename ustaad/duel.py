@@ -42,7 +42,10 @@ class _Stage:
         heard = self.client.listen(wav, self.lang)
         sound = measure(wav)
         verdict = check_words(text, heard)
-        if verdict.passed and self.skill in SINGLE_SENTENCE_SKILLS and TAG.search(text):
+        if self.skill == "whisper" and TAG.search(text) and verdict.kind != "tag_spoken":
+            # Saaras misheard 2 of 3 real human whispers, so only the sound is judged.
+            verdict = self._check_cue(text, sound)
+        elif verdict.passed and self.skill in SINGLE_SENTENCE_SKILLS and TAG.search(text):
             verdict = self._check_cue(text, sound)
         return {
             "type": "attempt",
