@@ -139,13 +139,15 @@ def _spoken_numbers_to_digits(words):
 
 def _canonical(text):
     text = re.sub(r"₹\s*(\d[\d,]*)", rf"\1 {RUPEES}", text)
-    return [SAME_MEANING.get(word, word) for word in normalise(text)]
+    text = re.sub(r"(?<=\d):00(?!\d)", "", text)
+    words = (re.sub("[िी](?:ये|ए)$", "िए", word) for word in normalise(text))  # दीये, दिए
+    return [SAME_MEANING.get(word, word) for word in words]
 
 
 def _sound(word):
     """Rough consonant outline of a word in Latin, Devanagari or Gurmukhi."""
     if word.isascii():
-        for old, new in (("ph", "f"), ("sh", "s"), ("ch", "C"), ("ck", "k"), ("x", "ks")):
+        for old, new in (("sch", "sk"), ("ph", "f"), ("sh", "s"), ("ch", "C"), ("ck", "k"), ("x", "ks")):
             word = word.replace(old, new)
         word = word.translate(str.maketrans("cqwz", "kkvj")).replace("C", "c")
         outline = re.sub(r"[aeiouy]|(?<=[bdgkpt])h", "", word)

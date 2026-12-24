@@ -125,6 +125,9 @@ def test_shout_cue():
         ("कुल 150000 लोग", "कुल डेढ़ लाख लोग"),
         ("code 456 है", "code चार पाँच छह है"),
         ("ये बहुत शांत है", "यह बहुत शांत है।"),
+        ("स्कूल में teacher", "School में teacher"),
+        ("कल सुबह 9 बजे मिलना है", "कल सुबह 9:00 बजे मिलना है"),
+        ("दीये जलाए गए", "दिए जलाए गए।"),
     ],
 )
 def test_other_ways_of_writing_the_same_speech_pass(expected, heard):
@@ -139,6 +142,7 @@ def test_other_ways_of_writing_the_same_speech_pass(expected, heard):
         ("4500 रुपये देने हैं", "₹450 देने हैं", "digits"),
         ("मेरा phone खो गया", "मेरा पानी खो गया", "missing"),
         ("Diwali की रात", "दुकान की रात", "missing"),
+        ("सुबह 9 बजे मिलना है", "सुबह 9:30 बजे मिलना है", "digits"),
     ],
 )
 def test_tolerance_does_not_hide_real_mistakes(expected, heard, kind):
