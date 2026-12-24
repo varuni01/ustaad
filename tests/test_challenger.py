@@ -68,3 +68,18 @@ def test_every_built_in_line_follows_the_rules(skill):
 )
 def test_lines_that_break_the_rules_are_rejected(skill, text):
     assert problem_with(text, "ठीक है", skill)
+
+
+@pytest.mark.parametrize("skill", SKILLS)
+def test_every_level_asks_for_something_harder(skill):
+    asked = []
+
+    class Listener(FakeClient):
+        def think(self, system, user):
+            asked.append(user.split("Topic:")[0])
+            return "not json"
+
+    for level in range(1, 11):
+        next_challenge(Listener(), skill, level, "hi-IN", [])
+    targets = [a.split("Target: ")[1] for a in asked[::2]]
+    assert len(set(targets)) == 10

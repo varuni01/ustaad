@@ -1,6 +1,7 @@
 """Ustaad: writes the next, harder line and rejects any line that is not a fair test."""
 
 import json
+import random
 import re
 from dataclasses import dataclass
 
@@ -10,16 +11,21 @@ from ustaad.sarvam_client import ServiceError
 MAX_CHARS = 250
 LANGUAGES = {"hi-IN": "Hindi", "pa-IN": "Punjabi", "mr-IN": "Marathi"}
 
+# Each target grows with the level, so difficulty does not depend on the model's judgement.
 SKILLS = {
-    "numbers": "numbers written as digits: PINs, phone numbers, amounts, dates like 3 November",
-    "names": "Indian names of people and places, written in the native script",
-    "code_mix": "switching between {language} and English inside a sentence",
-    "long_lines": "long sentences with similar or repeated words that are easy to skip",
-    "whisper": "one sentence starting with <whisper>, with harder words each level",
-    "shout": "one sentence starting with <shout>, with harder words each level",
-    "sound_tags": "[LAUGH] or [SIGH] placed at a pause, close to numbers or names",
-    "emotion_flip": "two or more sentences, each starting with a different emotion tag",
+    "numbers": "{few} separate number(s) written as digits, the longest with {digits} digits. Use PINs, phone numbers, amounts or dates like 3 November. About {words} words",
+    "names": "{few} different Indian names of people or places, in the native script, each about {syllables} syllables long. About {words} words",
+    "code_mix": "{some} switches between {language} and English inside one sentence. About {words} words",
+    "long_lines": "one connected sentence of about {long} words, with {some} words or phrases that repeat or nearly repeat",
+    "whisper": "exactly one sentence of about {words} words that starts with <whisper>{extras}",
+    "shout": "exactly one sentence of about {words} words that starts with <shout>{extras}",
+    "sound_tags": "a line of about {words} words with [LAUGH] or [SIGH] right beside a number of {digits} digits or a name",
+    "emotion_flip": "{flips} sentences, about {words} words in total. Each sentence starts with a different emotion tag",
 }
+TOPICS = (
+    "a train journey", "a hospital visit", "a wedding", "a bank", "a school", "a cricket match",
+    "cooking at home", "paying rent", "a lost courier", "a festival", "a family phone call", "a job interview",
+)
 TAG_SKILLS = {"whisper", "shout", "sound_tags", "emotion_flip"}
 SINGLE_SENTENCE_SKILLS = {"whisper", "shout"}  # the effect is known to fade after one
 
@@ -75,7 +81,12 @@ Rules:
 - At most {limit} characters. Always write numbers as digits. No symbols such as currency signs, %, / or :.
 - Tags are allowed only if the skill asks for them. Emotion tags, placed before a sentence: {emotions}.
   Sound tags, placed at a pause: [LAUGH], [SIGH]. At most one emotion and two sounds per sentence.
-- "twin" is a similar line with the difficult part replaced by something easy, without tags.
+- "twin" must be different from "text": the same sentence with the difficult part removed or
+  replaced by an easy everyday word, and no tags.
+- Meet the target exactly, but keep it something a person could really say.
+
+Example for numbers: {{"text": "मेरा locker number 4071 है", "twin": "मेरा locker खुला है"}}
+Example for names: {{"text": "अनिरुद्ध जी आ रहे हैं", "twin": "वो जी आ रहे हैं"}}
 
 Reply with JSON only: {{"text": "...", "twin": "..."}}"""
 
@@ -116,6 +127,25 @@ def _tag_problem(text, skill):
     return None
 
 
+def _target(skill, level, language):
+    extras = ""
+    if level > 3:
+        extras += f", and includes a number of {level} digits"
+    if level > 6:
+        extras += ", an English word and an Indian name"
+    return SKILLS[skill].format(
+        language=language,
+        few=1 + level // 3,
+        some=1 + level // 2,
+        flips=2 + level // 4,
+        digits=3 + level,
+        syllables=2 + level // 2,
+        words=5 + 2 * level,
+        long=8 + 4 * level,
+        extras=extras,
+    )
+
+
 def problem_with(text, twin, skill):
     """Return why a line would be an unfair test, or None if it is fine."""
     if not (isinstance(text, str) and isinstance(twin, str)):
@@ -147,9 +177,10 @@ def next_challenge(client, skill, level, lang, history):
         emotions=", ".join(f"<{name}>" for name in EMOTION_TAGS),
     )
     base = (
-        f"Skill: {SKILLS[skill].format(language=language)}\n"
-        f"Level: {level} of 10. Add one new difficulty to the last line that passed.\n"
-        "Lines that passed so far:\n" + ("\n".join(history[-5:]) or "none")
+        f"Skill: {skill}\nLevel: {level} of 10\n"
+        f"Target: {_target(skill, level, language)}.\n"
+        f"Topic: {random.choice(TOPICS)}\n"
+        "Write a completely new line. Do not copy any of these:\n" + ("\n".join(history[-5:]) or "none")
     )
     problem = None
     for _ in range(2):
