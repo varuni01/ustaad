@@ -37,6 +37,35 @@ NUMBER_WORDS = {
     for word in words.split()
 }
 
+# Hindi numbers are irregular up to 99, so each one is listed.
+HINDI_TO_99 = """शून्य|एक|दो|तीन|चार|पांच पाँच|छह छः छे|सात|आठ|नौ
+दस|ग्यारह|बारह|तेरह|चौदह|पंद्रह पन्द्रह|सोलह|सत्रह|अठारह|उन्नीस
+बीस|इक्कीस|बाईस बाइस|तेईस तेइस|चौबीस|पच्चीस|छब्बीस|सत्ताईस सत्ताइस|अट्ठाईस अट्ठाइस अठाईस|उनतीस उन्तीस
+तीस|इकतीस इकत्तीस|बत्तीस|तैंतीस|चौंतीस|पैंतीस|छत्तीस|सैंतीस|अड़तीस|उनतालीस उन्तालीस
+चालीस|इकतालीस|बयालीस|तैंतालीस|चौवालीस चवालीस|पैंतालीस|छियालीस|सैंतालीस|अड़तालीस|उनचास
+पचास|इक्यावन|बावन|तिरपन तिरेपन|चौवन|पचपन|छप्पन|सत्तावन|अट्ठावन अठावन|उनसठ
+साठ|इकसठ|बासठ|तिरसठ तिरेसठ|चौंसठ|पैंसठ|छियासठ|सड़सठ|अड़सठ|उनहत्तर
+सत्तर|इकहत्तर|बहत्तर|तिहत्तर|चौहत्तर|पचहत्तर|छिहत्तर|सतहत्तर|अठहत्तर|उनासी
+अस्सी|इक्यासी|बयासी|तिरासी|चौरासी|पचासी|छियासी|सत्तासी|अट्ठासी अठासी|नवासी
+नब्बे|इक्यानवे|बानवे|तिरानवे|चौरानवे|पचानवे पंचानवे|छियानवे|सत्तानवे|अट्ठानवे अठानवे|निन्यानवे"""
+MULTIPLIERS = {"सौ": 100, "हजार": 1000, "लाख": 100_000, "करोड": 10_000_000}
+FRACTIONS = {"डेढ": 1.5, "ढाई": 2.5}
+
+RUPEES = "रुपये"
+SAME_MEANING = {
+    **dict.fromkeys(["रुपए", "रुपया", "रुपयों", "rupees", "rupee", "rs", "ਰੁਪਏ"], RUPEES),
+    "यह": "ये",
+    "वह": "वो",
+}
+# Consonant sounds only: enough to match फोन with phone without a full transliterator.
+SOUNDS = dict(
+    zip(
+        "कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसहळ",
+        "k k g g n c c j j n t t d d n t t d d n p f b b m y r l v s s s h l".split(),
+    )
+)
+SAME_SOUND = 0.8
+
 # Provisional: to be replaced by values from real normal/whispered/shouted recordings.
 WHISPER_MAX_VOICED_SHARE = 0.6  # of the plain version's voiced ratio
 SHOUT_MIN_GAIN_DB = 3.0  # louder than the plain version
@@ -76,6 +105,62 @@ def normalise(text):
 
 
 NUMBER_WORDS = {normalise(word)[0]: digit for word, digit in NUMBER_WORDS.items()}
+HINDI_VALUES = {
+    normalise(spelling)[0]: value
+    for value, spellings in enumerate(HINDI_TO_99.replace("\n", "|").split("|"))
+    for spelling in spellings.split()
+}
+
+
+def _spoken_numbers_to_digits(words):
+    """Turn चार हजार पांच सौ into 4500, and चार पांच छह into 4 5 6."""
+    out, total, pending, active = [], 0, None, False
+
+    def finish():
+        nonlocal total, pending, active
+        if active:
+            out.append(str(int(total + (pending or 0))))
+        total, pending, active = 0, None, False
+
+    for word in words:
+        if word in HINDI_VALUES or word in FRACTIONS:
+            if pending is not None:
+                finish()
+            pending, active = HINDI_VALUES.get(word, FRACTIONS.get(word)), True
+        elif word in MULTIPLIERS:
+            total += (1 if pending is None else pending) * MULTIPLIERS[word]
+            pending, active = None, True
+        else:
+            finish()
+            out.append(NUMBER_WORDS.get(word, word))
+    finish()
+    return out
+
+
+def _canonical(text):
+    text = re.sub(r"₹\s*(\d[\d,]*)", rf"\1 {RUPEES}", text)
+    return [SAME_MEANING.get(word, word) for word in normalise(text)]
+
+
+def _sound(word):
+    """Rough consonant outline of a word in Latin, Devanagari or Gurmukhi."""
+    if word.isascii():
+        for old, new in (("ph", "f"), ("sh", "s"), ("ch", "C"), ("ck", "k"), ("x", "ks")):
+            word = word.replace(old, new)
+        word = word.translate(str.maketrans("cqwz", "kkvj")).replace("C", "c")
+        outline = re.sub(r"[aeiouy]|(?<=[bdgkpt])h", "", word)
+    else:
+        # Gurmukhi letters sit at a fixed distance from their Devanagari twins.
+        letters = (chr(ord(c) - 0x100) if "\u0a00" <= c <= "\u0a7f" else c for c in word)
+        outline = "".join(SOUNDS.get(c, "n" if c in "ंँ" else "") for c in letters)
+    return re.sub(r"(.)\1+", r"\1", outline)
+
+
+def _same_word(a, b):
+    if a.isascii() != b.isascii():
+        a, b = _sound(a), _sound(b)
+        return bool(a and b) and _similar(a, b) >= SAME_SOUND
+    return _similar(a, b) >= SAME_WORD
 
 
 def _split_digits(words):
@@ -95,7 +180,7 @@ def _similar(a, b):
 def _unmatched(expected, heard):
     """Align the words in order; return (missing, extra) pairs for each gap."""
     rows, cols = len(expected), len(heard)
-    same = [[_similar(e, h) >= SAME_WORD for h in heard] for e in expected]
+    same = [[_same_word(e, h) for h in heard] for e in expected]
     best = [[0] * (cols + 1) for _ in range(rows + 1)]
     for i in reversed(range(rows)):
         for j in reversed(range(cols)):
@@ -125,7 +210,7 @@ def _is_spacing_only(expected, heard):
 
 def check_words(expected, heard):
     tags = {re.sub(r"[^a-z]", "", tag.lower()) for tag in TAG.findall(expected)}
-    want, got = normalise(strip_tags(expected)), normalise(heard)
+    want, got = _canonical(strip_tags(expected)), _canonical(heard)
 
     spoken = sorted(tag for tag in tags if tag in got and tag not in want)
     if spoken:
@@ -135,8 +220,8 @@ def check_words(expected, heard):
     got_digits, got_words = _split_digits(got)
     if want_digits != got_digits:
         # The recogniser may write "दो" as "2", so compare in digits before failing.
-        want_digits, want_words = _split_digits([NUMBER_WORDS.get(w, w) for w in want])
-        got_digits, got_words = _split_digits([NUMBER_WORDS.get(w, w) for w in got])
+        want_digits, want_words = _split_digits(_spoken_numbers_to_digits(want))
+        got_digits, got_words = _split_digits(_spoken_numbers_to_digits(got))
         if want_digits != got_digits:
             detail = f"expected {want_digits or 'none'}, heard {got_digits or 'none'}"
             return Verdict(False, "digits", detail)

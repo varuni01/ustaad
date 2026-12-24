@@ -111,3 +111,35 @@ def test_shout_cue():
     assert check_cue("shout", {"voiced_ratio": 0.7, "loudness_db": -12}, plain).passed
     missed = check_cue("shout", {"voiced_ratio": 0.7, "loudness_db": -20}, plain)
     assert missed.kind == "cue_missing"
+
+
+@pytest.mark.parametrize(
+    "expected, heard",
+    [
+        ("Diwali की रात में", "दिवाली की रात में"),
+        ("पर वो फोन नहीं उठा रहा", "पर वो phone नहीं उठा रहा।"),
+        ("मालिक को 4500 रुपये हैं", "मालिक को ₹4500 हैं।"),
+        ("मालिक को 4500 रुपये देने हैं", "मालिक को चार हज़ार पाँच सौ रुपये देने हैं।"),
+        ("मुझे 25000 रुपये दो", "मुझे पच्चीस हजार रुपए दो"),
+        ("कुल 102 लोग", "कुल एक सौ दो लोग"),
+        ("कुल 150000 लोग", "कुल डेढ़ लाख लोग"),
+        ("code 456 है", "code चार पाँच छह है"),
+        ("ये बहुत शांत है", "यह बहुत शांत है।"),
+    ],
+)
+def test_other_ways_of_writing_the_same_speech_pass(expected, heard):
+    verdict = check_words(expected, heard)
+    assert verdict.passed, verdict
+
+
+@pytest.mark.parametrize(
+    "expected, heard, kind",
+    [
+        ("4500 रुपये देने हैं", "चार हज़ार छह सौ रुपये देने हैं", "digits"),
+        ("4500 रुपये देने हैं", "₹450 देने हैं", "digits"),
+        ("मेरा phone खो गया", "मेरा पानी खो गया", "missing"),
+        ("Diwali की रात", "दुकान की रात", "missing"),
+    ],
+)
+def test_tolerance_does_not_hide_real_mistakes(expected, heard, kind):
+    assert check_words(expected, heard).kind == kind

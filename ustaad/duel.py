@@ -103,6 +103,12 @@ def run_duel(client, skill, lang, speaker, max_level=10, max_calls=60, should_st
                 history.append(challenge.text)
                 yield {"type": "level_passed", "level": level, "flaky": not first["passed"]}
                 continue
+            twin = stage.attempt(challenge.twin, "twin")
+            yield twin
+            if not twin["passed"]:
+                # The easy version fails too, so the difficult part is not to blame.
+                yield {"type": "set_aside", "level": level, "kind": kind, "text": challenge.text}
+                continue
             found = {
                 "type": "candidate",
                 "skill": skill,

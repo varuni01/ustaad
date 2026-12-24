@@ -97,3 +97,11 @@ def test_random_failures_are_never_confirmed(seed):
     if last["type"] == "candidate":
         result = confirm(client, last["text"], last["twin"], last["kind"], "numbers", "hi-IN", VOICE)
         assert not result["repeatable"]
+
+
+def test_line_whose_easy_twin_also_fails_is_set_aside_and_the_duel_goes_on():
+    client = FakeClient(lambda text, call: text.replace("कल", "") if "98410" in text or call == 3 else text)
+    events = play(client)
+    aside = [e for e in events if e["type"] == "set_aside"]
+    assert [e["level"] for e in aside] == [1]
+    assert events[-1]["type"] == "survived" and events[-1]["level"] == 10
