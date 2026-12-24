@@ -69,13 +69,19 @@ def test_service_problems_are_errors_not_failures(error):
     assert not any(event["type"] in ("failure", "candidate") for event in events)
 
 
-def test_whisper_is_compared_with_the_same_words_untagged(monkeypatch):
-    sounds = iter([{"voiced_ratio": 0.7}, {"voiced_ratio": 0.7}] * 50)
-    monkeypatch.setattr(duel, "measure", lambda wav: {"loudness_db": -20, **next(sounds)})
+def test_whisper_that_drops_out_is_a_failure(monkeypatch):
+    monkeypatch.setattr(duel, "measure", lambda wav: {"loudness_db": -20, "longest_voiced": 1.5})
     events = play(FakeClient(replies=[]), skill="whisper")
     assert events[-1]["type"] == "candidate"
     assert events[-1]["kind"] == "cue_missing"
     assert "<whisper>" in events[-1]["text"]
+
+
+def test_shout_is_compared_with_the_same_words_untagged(monkeypatch):
+    monkeypatch.setattr(duel, "measure", lambda wav: {"loudness_db": -20, "longest_voiced": 1.5})
+    events = play(FakeClient(replies=[]), skill="shout")
+    assert events[-1]["kind"] == "cue_missing"
+    assert "<shout>" in events[-1]["text"]
 
 
 def test_confirm_accepts_a_repeatable_bug():

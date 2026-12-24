@@ -66,14 +66,17 @@ SOUNDS = dict(
 )
 SAME_SOUND = 0.8
 
-# Provisional: to be replaced by values from real normal/whispered/shouted recordings.
-WHISPER_MAX_VOICED_SHARE = 0.6  # of the plain version's voiced ratio
+# Provisional, until checked against real whispered and shouted recordings.
+WHISPER_MAX_NORMAL_VOICE = 0.6  # seconds in a row that may sound like a normal voice
 SHOUT_MIN_GAIN_DB = 3.0  # louder than the plain version
 
 FRAME_SECONDS = 0.03
 SILENCE_BELOW_LOUDEST = 0.05
 VOICED_CORRELATION = 0.5
 PITCH_RANGE_HZ = (70, 400)
+# Normal speech has short unvoiced sounds, so judge voicing over 0.3 s at a time.
+WINDOW_FRAMES = 10
+NORMAL_VOICE_SHARE = 0.7
 
 
 @dataclass(frozen=True)
@@ -265,12 +268,24 @@ def _is_voiced(frame, rate):
     return peak / power > VOICED_CORRELATION
 
 
+def _longest_voiced(voiced):
+    if len(voiced) < WINDOW_FRAMES:
+        return 0.0
+    share = np.convolve(voiced, np.ones(WINDOW_FRAMES) / WINDOW_FRAMES, mode="valid")
+    longest = run = 0
+    for normal in share >= NORMAL_VOICE_SHARE - 1e-9:
+        run = run + 1 if normal else 0
+        longest = max(longest, run)
+    return (longest + WINDOW_FRAMES - 1) * FRAME_SECONDS if longest else 0.0
+
+
 def measure(wav):
     samples, rate = _read_wav(wav)
     result = {
         "duration": len(samples) / rate,
         "loudness_db": -100.0,
         "voiced_ratio": 0.0,
+        "longest_voiced": 0.0,
         "longest_pause": 0.0,
     }
     size = int(rate * FRAME_SECONDS)
@@ -281,17 +296,20 @@ def measure(wav):
     active = np.flatnonzero(levels > levels.max() * SILENCE_BELOW_LOUDEST)
     speech = frames[active]
     result["loudness_db"] = float(20 * np.log10(np.sqrt((speech**2).mean())))
-    result["voiced_ratio"] = float(np.mean([_is_voiced(f, rate) for f in speech]))
+    voiced = np.zeros(len(frames))
+    voiced[active] = [_is_voiced(frame, rate) for frame in speech]
+    result["voiced_ratio"] = float(voiced[active].mean())
+    result["longest_voiced"] = _longest_voiced(voiced)
     result["longest_pause"] = float((np.diff(active, prepend=active[0] - 1).max() - 1) * FRAME_SECONDS)
     return result
 
 
 def check_cue(skill, tagged, plain):
-    """Did the tag change the sound, compared with the same words untagged?"""
+    """Did the tag change the sound? `plain` is the same line untagged, for shouting."""
     if skill == "whisper":
-        limit = plain["voiced_ratio"] * WHISPER_MAX_VOICED_SHARE
-        passed = tagged["voiced_ratio"] <= limit
-        detail = f"voicing {tagged['voiced_ratio']:.2f} vs {plain['voiced_ratio']:.2f} plain"
+        stretch = tagged["longest_voiced"]
+        passed = stretch < WHISPER_MAX_NORMAL_VOICE
+        detail = f"normal voice for up to {stretch:.1f} s in a row"
     elif skill == "shout":
         gain = tagged["loudness_db"] - plain["loudness_db"]
         passed = gain >= SHOUT_MIN_GAIN_DB

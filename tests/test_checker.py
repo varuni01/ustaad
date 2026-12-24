@@ -99,11 +99,17 @@ def test_silence_does_not_crash():
     assert result["voiced_ratio"] == 0 and result["longest_pause"] == 0
 
 
-def test_whisper_cue():
-    plain = {"voiced_ratio": 0.7, "loudness_db": -20}
-    assert check_cue("whisper", {"voiced_ratio": 0.2, "loudness_db": -30}, plain).passed
-    missed = check_cue("whisper", {"voiced_ratio": 0.68, "loudness_db": -21}, plain)
-    assert missed.kind == "cue_missing"
+def test_finds_the_longest_stretch_of_normal_voice():
+    dropped = np.concatenate([noise(1), tone(1), noise(1)])
+    assert measure(to_wav(dropped))["longest_voiced"] == pytest.approx(1.0, abs=0.2)
+    assert measure(to_wav(noise(2)))["longest_voiced"] == 0
+
+
+def test_whisper_fails_when_it_drops_out_even_if_mostly_whispered():
+    assert check_cue("whisper", {"voiced_ratio": 0.3, "longest_voiced": 0.2}, None).passed
+    dropped = check_cue("whisper", {"voiced_ratio": 0.3, "longest_voiced": 0.9}, None)
+    assert dropped.kind == "cue_missing"
+    assert "0.9" in dropped.detail
 
 
 def test_shout_cue():

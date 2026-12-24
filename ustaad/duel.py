@@ -29,6 +29,8 @@ class _Stage:
         return self.client.speak(text, self.lang, self.speaker)
 
     def _check_cue(self, text, sound):
+        if self.skill == "whisper":
+            return check_cue(self.skill, sound, None)
         plain = " ".join(strip_tags(text).split())
         if plain not in self.plain_sounds:
             self.plain_sounds[plain] = measure(self._speak(plain))
