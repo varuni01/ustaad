@@ -35,7 +35,7 @@ function say(key) {
 }
 
 function player(clip) {
-  const audio = new Audio(`api/${clip.file}`);
+  const audio = new Audio(`data/${clip.file}`);
   audio.preload = "metadata";
   playing.add(audio);
   // A lapse before the breaking point did not end the style, so it is drawn as a dip, not a failure.
@@ -140,11 +140,15 @@ function drawChart() {
   $("table").replaceChildren(el("table", {}, head, ...rows));
 }
 
-function show() {
-  $("lock").hidden = true;
-  $("results").hidden = false;
-  if (data.copy.headline) $("headline").textContent = data.copy.headline;
-  if (data.copy.summary) $("summary").textContent = data.copy.summary;
+async function start() {
+  try {
+    const response = await fetch("data/endurance.json");
+    if (!response.ok) throw new Error(response.status);
+    data = await response.json();
+  } catch {
+    $("players").textContent = "The recordings could not be loaded. Please refresh the page.";
+    return;
+  }
   const options = (id, values, label) => {
     $(id).replaceChildren(...values.map((value) => el("option", { value, textContent: label(value) })));
     $(id).onchange = showClips;
@@ -156,35 +160,5 @@ function show() {
   showClips();
   drawChart();
 }
-
-async function start() {
-  try {
-    const response = await fetch("api/data");
-    if (response.status === 401) return void ($("lock").hidden = false);
-    if (!response.ok) throw new Error(response.status);
-    data = await response.json();
-  } catch {
-    $("lock").hidden = false;
-    $("lock-status").textContent = "The results could not be loaded. Please refresh the page.";
-    return;
-  }
-  show();
-}
-
-$("unlock").onsubmit = async (event) => {
-  event.preventDefault();
-  $("lock-status").textContent = "Checking…";
-  const response = await fetch("api/unlock", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ passcode: $("passcode").value }),
-  }).catch(() => null);
-  if (!response?.ok) {
-    const body = await response?.json().catch(() => null);
-    return void ($("lock-status").textContent = body?.detail || "Something went wrong. Please try again.");
-  }
-  $("lock-status").textContent = "";
-  start();
-};
 
 start();

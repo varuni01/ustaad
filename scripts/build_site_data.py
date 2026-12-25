@@ -12,13 +12,12 @@ from ustaad.endurance import curve, endurance
 ROOT = Path(__file__).resolve().parent.parent
 CLIPS = ROOT / "private" / "endurance_long"
 PASSAGES = Path(__file__).resolve().parent / "passages.json"
-OUT = ROOT / "site_data"  # served only after the passcode
-COPY = ROOT / "private" / "site_copy.json"  # headline and summary: they state the findings
+OUT = ROOT / "public" / "data"
 STYLES = ("whisper", "shout")  # angry needs human listeners, so it is not published
 PARTS = 11
 
 
-def build(clips, out, passages, copy=None):
+def build(clips, out, passages):
     """Files are named <voice>-<passage>-<style>-<take>.wav, with one plain take per voice and passage."""
     shutil.rmtree(out, ignore_errors=True)
     (out / "audio").mkdir(parents=True)
@@ -50,7 +49,6 @@ def build(clips, out, passages, copy=None):
             }
         )
     data = {
-        "copy": copy or {},
         "passages": passages,
         "curves": {name: curve(lines, PARTS) for name, lines in timelines.items() if lines},
         "clips": records,
@@ -60,6 +58,5 @@ def build(clips, out, passages, copy=None):
 
 
 if __name__ == "__main__":
-    copy = json.loads(COPY.read_text(encoding="utf-8")) if COPY.exists() else None
-    data = build(CLIPS, OUT, json.loads(PASSAGES.read_text(encoding="utf-8")), copy)
+    data = build(CLIPS, OUT, json.loads(PASSAGES.read_text(encoding="utf-8")))
     print(f"{len(data['clips'])} clips written to {OUT}")

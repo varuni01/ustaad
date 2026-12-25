@@ -65,4 +65,3 @@ th:first-child, td:first-child { text-align: left; }
 @keyframes nod { 50% { transform: translateY(6px); } }
 @media (max-width: 560px) { #chart text { font-size: 24px; } }
 .strip i.dip { background: linear-gradient(to top, var(--c) 50%, transparent 50%); }
-input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }

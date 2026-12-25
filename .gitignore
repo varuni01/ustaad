@@ -12,4 +12,4 @@ __pycache__/
 .superpowers/
 
 # Generated audio and results: publish only when the user says so
-site_data/
+public/data/
