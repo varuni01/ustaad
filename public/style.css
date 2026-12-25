@@ -65,7 +65,4 @@ th:first-child, td:first-child { text-align: left; }
 @keyframes nod { 50% { transform: translateY(6px); } }
 @media (max-width: 560px) { #chart text { font-size: 24px; } }
 .strip i.dip { background: linear-gradient(to top, var(--c) 50%, transparent 50%); }
-textarea { display: block; width: 100%; font: inherit; font-size: 1.1rem; line-height: 1.7; padding: 12px; margin-top: 4px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; }
-button:disabled { opacity: .5; cursor: wait; }
-audio { width: 100%; }
 input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }

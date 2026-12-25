@@ -4,7 +4,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as site
-from ustaad.live_limits import MemoryStore
 
 CODE = "tanpura-riyaz-test"
 
@@ -16,8 +15,8 @@ def client(tmp_path, monkeypatch):
     (tmp_path / "endurance.json").write_text(json.dumps({"clips": [], "secret": "finding"}), encoding="utf-8")
     monkeypatch.setattr(site, "DATA", tmp_path)
     monkeypatch.setenv("SITE_PASSCODE", CODE)
-    store = MemoryStore()
-    site.app.dependency_overrides = {site.get_store: lambda: store, site.get_voice: lambda: pytest.fail("paid call")}
+    store = site.MemoryStore()
+    site.app.dependency_overrides = {site.get_store: lambda: store}
     yield TestClient(site.app)
     site.app.dependency_overrides = {}
 
@@ -31,9 +30,14 @@ def test_results_are_locked(client, path):
     assert client.get(path).status_code == 401
 
 
-def test_live_test_is_locked_and_costs_nothing(client):
-    reply = client.post("/api/live", json={"text": "धीरे से बोलो", "style": "whisper"})
-    assert reply.status_code == 401
+def test_stays_locked_when_guesses_cannot_be_counted(client):
+    class Broken:
+        def incr(self, key):
+            raise ConnectionError
+
+    site.app.dependency_overrides[site.get_store] = lambda: Broken()
+    assert unlock(client).status_code == 503
+    assert client.get("/api/data").status_code == 401
 
 
 def test_right_passcode_opens_everything(client):
