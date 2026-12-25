@@ -112,11 +112,17 @@ def test_whisper_fails_when_it_drops_out_even_if_mostly_whispered():
     assert "0.9" in dropped.detail
 
 
-def test_shout_cue():
-    plain = {"voiced_ratio": 0.7, "loudness_db": -20}
-    assert check_cue("shout", {"voiced_ratio": 0.7, "loudness_db": -12}, plain).passed
-    missed = check_cue("shout", {"voiced_ratio": 0.7, "loudness_db": -20}, plain)
+def test_measures_typical_pitch():
+    assert measure(to_wav(tone(1)))["pitch"] == pytest.approx(12 * np.log2(200), abs=0.2)
+    assert measure(to_wav(noise(1)))["pitch"] is None
+
+
+def test_shout_is_heard_in_pitch_not_loudness():
+    plain = {"pitch": 90.0, "loudness_db": -20}
+    assert check_cue("shout", {"pitch": 97.0, "loudness_db": -20}, plain).passed
+    missed = check_cue("shout", {"pitch": 90.5, "loudness_db": -10}, plain)
     assert missed.kind == "cue_missing"
+    assert not check_cue("shout", {"pitch": None, "loudness_db": -10}, plain).passed
 
 
 @pytest.mark.parametrize(

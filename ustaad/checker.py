@@ -68,7 +68,7 @@ SAME_SOUND = 0.8
 
 # Provisional, until checked against real whispered and shouted recordings.
 WHISPER_MAX_NORMAL_VOICE = 0.6  # seconds in a row that may sound like a normal voice
-SHOUT_MIN_GAIN_DB = 3.0  # louder than the plain version
+RAISED_PITCH = 3.0  # semitones above the plain version
 
 FRAME_SECONDS = 0.03
 SILENCE_BELOW_LOUDEST = 0.05
@@ -256,16 +256,26 @@ def _read_wav(wav):
     return samples.reshape(-1, channels).mean(axis=1), rate
 
 
-def _is_voiced(frame, rate):
-    frame = frame - frame.mean()
-    power = np.dot(frame, frame)
-    if power == 0:
-        return False
-    size = len(frame)
+def analyse(wav):
+    """Per 30 ms frame: is there speech, is it voiced, and at what pitch (semitones)?"""
+    samples, rate = _read_wav(wav)
+    size = int(rate * FRAME_SECONDS)
+    frames = samples[: len(samples) // size * size].reshape(-1, size)
+    levels = np.sqrt((frames**2).mean(axis=1))
+    active = levels > levels.max(initial=0) * SILENCE_BELOW_LOUDEST
+    centred = frames - frames.mean(axis=1, keepdims=True)
+    power = (centred**2).sum(axis=1) + 1e-12
     lags = range(int(rate / PITCH_RANGE_HZ[1]), int(rate / PITCH_RANGE_HZ[0]) + 1)
     # Longer lags overlap less, so scale each one up to compare them fairly.
-    peak = max(np.dot(frame[:-lag], frame[lag:]) * size / (size - lag) for lag in lags)
-    return peak / power > VOICED_CORRELATION
+    match = np.stack(
+        [(centred[:, :-lag] * centred[:, lag:]).sum(axis=1) * size / (size - lag) for lag in lags], axis=1
+    ) / power[:, None]
+    voiced = active & (match.max(axis=1) > VOICED_CORRELATION)
+    # Multiples of the true period match almost as well, so take the first strong peak.
+    falling = np.column_stack([match[:, :-1] >= match[:, 1:], np.ones(len(match), bool)])
+    first = (falling & (match >= 0.95 * match.max(axis=1, keepdims=True))).argmax(axis=1)
+    pitch = np.where(voiced, 12 * np.log2(rate / (first + lags[0])), np.nan)
+    return levels, active, voiced, pitch
 
 
 def _longest_voiced(voiced):
@@ -280,27 +290,25 @@ def _longest_voiced(voiced):
 
 
 def measure(wav):
+    levels, active, voiced, pitch = analyse(wav)
     samples, rate = _read_wav(wav)
     result = {
         "duration": len(samples) / rate,
         "loudness_db": -100.0,
+        "pitch": None,
         "voiced_ratio": 0.0,
         "longest_voiced": 0.0,
         "longest_pause": 0.0,
     }
-    size = int(rate * FRAME_SECONDS)
-    frames = samples[: len(samples) // size * size].reshape(-1, size)
-    if not frames.any():
+    where = np.flatnonzero(active)
+    if len(where) == 0:
         return result
-    levels = np.sqrt((frames**2).mean(axis=1))
-    active = np.flatnonzero(levels > levels.max() * SILENCE_BELOW_LOUDEST)
-    speech = frames[active]
-    result["loudness_db"] = float(20 * np.log10(np.sqrt((speech**2).mean())))
-    voiced = np.zeros(len(frames))
-    voiced[active] = [_is_voiced(frame, rate) for frame in speech]
-    result["voiced_ratio"] = float(voiced[active].mean())
-    result["longest_voiced"] = _longest_voiced(voiced)
-    result["longest_pause"] = float((np.diff(active, prepend=active[0] - 1).max() - 1) * FRAME_SECONDS)
+    result["loudness_db"] = float(20 * np.log10(np.sqrt((levels[where] ** 2).mean())))
+    if voiced.sum() >= 5:
+        result["pitch"] = float(np.nanmedian(pitch))
+    result["voiced_ratio"] = float(voiced[where].mean())
+    result["longest_voiced"] = _longest_voiced(voiced.astype(float))
+    result["longest_pause"] = float((np.diff(where, prepend=where[0] - 1).max() - 1) * FRAME_SECONDS)
     return result
 
 
@@ -311,9 +319,11 @@ def check_cue(skill, tagged, plain):
         passed = stretch < WHISPER_MAX_NORMAL_VOICE
         detail = f"normal voice for up to {stretch:.1f} s in a row"
     elif skill == "shout":
-        gain = tagged["loudness_db"] - plain["loudness_db"]
-        passed = gain >= SHOUT_MIN_GAIN_DB
-        detail = f"{gain:+.1f} dB vs plain"
+        if tagged["pitch"] is None or plain["pitch"] is None:
+            return Verdict(False, "cue_missing", "no clear pitch to compare")
+        raised = tagged["pitch"] - plain["pitch"]
+        passed = raised >= RAISED_PITCH
+        detail = f"pitch {raised:+.1f} semitones vs plain"
     else:
         raise ValueError(f"No automatic check for {skill}")
     return Verdict(passed, None if passed else "cue_missing", detail)

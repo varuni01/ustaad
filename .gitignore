@@ -10,3 +10,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 .superpowers/
+
+# Generated audio and results: publish only when the user says so
+site_data/

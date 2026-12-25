@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ustaad: how long can a voice stay in character?</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Hind:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="toran" aria-hidden="true"></div>
+<main>
+  <header>
+    <p class="brand">उस्ताद · Ustaad</p>
+    <h1 id="headline">How long can a voice stay in character?</h1>
+    <p class="lede" id="summary">Ustaad is a strict music teacher for Sarvam’s latest TTS model: he asks it to whisper or shout,
+      and listens to whether it keeps it up. All voices are AI-generated.</p>
+  </header>
+
+  <section id="lock" hidden>
+    <h2><span lang="hi">ताला</span> · Results are locked</h2>
+    <p>This model is not public yet, so the results need a passcode. Judges will find it in the hackathon submission.</p>
+    <form id="unlock" class="row">
+      <label>Passcode <input id="passcode" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Open</button>
+    </form>
+    <p id="lock-status" role="status"></p>
+  </section>
+
+  <div id="results" hidden>
+
+  <section aria-labelledby="stage-h">
+    <h2 id="stage-h"><span lang="hi">रियाज़</span> · The practice</h2>
+    <p>Ustaad gives his student, the voice, one long passage. Press <b>Play</b> and watch him listen.</p>
+    <div class="guru">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <path class="shawl" d="M14 118c4-30 22-42 46-42s42 12 46 42z"/>
+        <path class="stole" d="M44 80l16 30 16-30-6-3-10 17-10-17z"/>
+        <circle class="skin" cx="60" cy="52" r="26"/>
+        <path class="cap" d="M33 40c2-22 52-22 54 0-16-8-38-8-54 0z"/>
+        <path class="beard" d="M38 58c2 30 42 30 44 0-8 10-14 6-22 6s-14 4-22-6z"/>
+        <g class="face calm"><path d="M46 50h9M65 50h9"/><path d="M54 68q6 3 12 0"/></g>
+        <g class="face pleased"><path d="M46 52q4.5-6 9 0M65 52q4.5-6 9 0"/><path d="M52 67q8 9 16 0"/></g>
+        <g class="face cross"><path d="M45 43l11 5M75 43l-11 5M49 53h4M67 53h4"/><path d="M53 71q7-6 14 0"/></g>
+      </svg>
+      <p class="bubble" role="status"><strong lang="hi" id="guru-hi">सुनाओ।</strong> <span id="guru-en">“Let me hear you.”</span></p>
+    </div>
+    <div class="controls">
+      <label>Passage <select id="passage"></select></label>
+      <label>Voice <select id="voice"></select></label>
+      <label>Take <select id="take"></select></label>
+    </div>
+    <div id="players"></div>
+    <details><summary>Read the passage</summary><p id="text" lang="hi"></p></details>
+  </section>
+
+  <section aria-labelledby="try-h">
+    <h2 id="try-h"><span lang="hi">अब आपकी बारी</span> · Your turn</h2>
+    <p>Write a line in Hindi and choose a style. Ustaad hears it in that style and in a normal voice.
+      Longer lines are harder.</p>
+    <form id="try">
+      <label for="line">Your line</label>
+      <textarea id="line" lang="hi" rows="4" maxlength="400" required></textarea>
+      <div class="row">
+        <label>Style <select id="style"><option value="whisper">Whisper</option><option value="shout">Shout</option></select></label>
+        <button type="submit">Test it</button>
+        <span class="state" id="count"></span>
+      </div>
+    </form>
+    <p id="try-status" role="status"></p>
+    <div id="try-result"></div>
+  </section>
+
+  <section aria-labelledby="map-h">
+    <h2 id="map-h"><span lang="hi">उस्ताद का हिसाब</span> · The endurance map</h2>
+    <p>Share of speech still in the requested style, from the start of the passage to the end.</p>
+    <ul class="legend"></ul>
+    <div id="chart"><div id="tip" hidden></div></div>
+    <details><summary>Show as a table</summary><div id="table"></div></details>
+  </section>
+
+  <section class="limits">
+    <h2>What this does not show yet</h2>
+    <ul>
+      <li>Three passages, three voices, two first takes each, in Hindi only.</li>
+      <li>“In style” is our own measure: little voicing for a whisper, raised pitch for a shout. The cut-offs are provisional.</li>
+      <li>Blind listeners have not confirmed it yet.</li>
+    </ul>
+  </section>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
