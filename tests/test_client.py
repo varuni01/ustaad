@@ -30,6 +30,7 @@ class StubSDK:
         self.text_to_speech = SimpleNamespace(convert=self._speak)
         self.speech_to_text = SimpleNamespace(transcribe=self._listen)
         self.chat = SimpleNamespace(completions_v2=self._think)
+        self.text = SimpleNamespace(translate=self._translate)
 
     def _record(self, kwargs):
         self.calls.append(kwargs)
@@ -44,6 +45,10 @@ class StubSDK:
     def _listen(self, **kwargs):
         self._record(kwargs)
         return SimpleNamespace(transcript="नमस्ते")
+
+    def _translate(self, **kwargs):
+        self._record(kwargs)
+        return SimpleNamespace(translated_text="ਸਤ ਸ੍ਰੀ ਅਕਾਲ")
 
     def _think(self, **kwargs):
         self._record(kwargs)
@@ -128,3 +133,12 @@ def test_unknown_model_needs_a_price():
 def test_public_label_hides_unreleased_models():
     assert make_client(StubSDK()).model_label == "flash"
     assert make_client(StubSDK(), model="new-model", tts_price=5.0).model_label == "latest"
+
+
+def test_translates_into_everyday_speech_and_counts_the_cost():
+    sdk = StubSDK()
+    client = make_client(sdk)
+    assert client.translate("न" * 500, "hi-IN", "pa-IN") == "ਸਤ ਸ੍ਰੀ ਅਕਾਲ"
+    assert sdk.calls[0]["mode"] == "modern-colloquial"
+    assert sdk.calls[0]["target_language_code"] == "pa-IN"
+    assert client.spent_rs == pytest.approx(1.0)

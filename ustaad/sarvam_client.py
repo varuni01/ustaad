@@ -13,9 +13,11 @@ from sarvamai.core.api_error import ApiError
 FLASH_MODEL = "bulbul:v4-flash"
 STT_MODEL = "saaras:v4"
 CHAT_MODEL = "sarvam-105b"
+TRANSLATE_MODEL = "mayura:v1"
 
 TTS_RS_PER_1K_CHARS = {FLASH_MODEL: 2.0}
 STT_RS_PER_MINUTE = 0.49
+TRANSLATE_RS_PER_1K_CHARS = 2.0
 CHAT_RS_PER_INPUT_TOKEN = 10 / 1_000_000
 CHAT_RS_PER_OUTPUT_TOKEN = 25 / 1_000_000
 CHAT_MAX_TOKENS = 2048
@@ -94,6 +96,21 @@ class SarvamClient:
         )
         self.spent_rs += cost
         return response.transcript
+
+    def translate(self, text, source, target):
+        cost = len(text) / 1000 * TRANSLATE_RS_PER_1K_CHARS
+        response = self._call(
+            "translation",
+            cost,
+            self._sdk.text.translate,
+            input=text,
+            source_language_code=source,
+            target_language_code=target,
+            model=TRANSLATE_MODEL,
+            mode="modern-colloquial",  # the way people speak, not write
+        )
+        self.spent_rs += cost
+        return response.translated_text
 
     def think(self, system, user):
         # A token is at least one byte, so this never underestimates the cost.
