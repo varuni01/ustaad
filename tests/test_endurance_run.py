@@ -45,4 +45,5 @@ def test_a_passage_must_be_one_sentence_that_fits(text, fine):
 def test_joins_sentences_with_commas_and_keeps_the_ending():
     assert as_one_sentence("One. Two! Three.") == "One, Two, Three."
     assert as_one_sentence("ਇੱਕ। ਦੋ।") == "ਇੱਕ, ਦੋ।"
+    assert as_one_sentence("one.two") == "one, two"
     assert as_one_sentence("one two") == "one two"

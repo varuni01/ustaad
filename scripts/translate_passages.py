@@ -23,7 +23,7 @@ LANGUAGES = {
 
 
 def as_one_sentence(text):
-    return re.sub(r"\s*[.!?।]+\s+(?=\S)", ", ", text.strip())
+    return re.sub(r"\s*[.!?।]+\s*(?=\S)", ", ", text.strip())
 
 
 def problem_with(text):
