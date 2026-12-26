@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ustaad: listening test</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="toran" aria-hidden="true"></div>
+<main>
+  <header>
+    <p class="brand">उस्ताद · Ustaad</p>
+    <h1>Lend us your ears</h1>
+    <p class="lede">You will hear 8 short clips in Hindi, about 20 seconds each. There are no right or wrong answers:
+      tell us only what you hear. Please use headphones. All voices are AI-generated.</p>
+  </header>
+  <section>
+    <h2 id="step">Clip 1 of 8</h2>
+    <p>Listen to the end. If the <b>way of speaking</b> changes, press the button at that moment. If it never changes, press nothing.</p>
+    <div class="row">
+      <button type="button" id="play">Play</button>
+      <button type="button" id="changed" disabled>It changed!</button>
+      <span class="state" id="state" role="status"></span>
+    </div>
+    <form id="answers" hidden>
+      <fieldset><legend>How did it <b>start</b>?</legend>
+        <label><input type="radio" name="start" value="w" required> Whisper</label>
+        <label><input type="radio" name="start" value="n"> Normal voice</label>
+        <label><input type="radio" name="start" value="s"> Shout</label>
+      </fieldset>
+      <fieldset><legend>How was it in the <b>last few seconds</b>?</legend>
+        <label><input type="radio" name="end" value="w" required> Whisper</label>
+        <label><input type="radio" name="end" value="n"> Normal voice</label>
+        <label><input type="radio" name="end" value="s"> Shout</label>
+      </fieldset>
+      <button type="submit">Next</button>
+    </form>
+    <div id="done" hidden>
+      <p>Thank you! Copy this code and send it to the person who invited you.</p>
+      <textarea id="code" rows="3" readonly aria-label="Your code"></textarea>
+      <div class="row"><button type="button" id="copy">Copy code</button><span class="state" id="copied" role="status"></span></div>
+    </div>
+  </section>
+</main>
+<script src="listen.js"></script>
+</body>
+</html>

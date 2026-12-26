@@ -68,3 +68,6 @@ th:first-child, td:first-child { text-align: left; }
 textarea { display: block; width: 100%; font: inherit; font-size: 1.1rem; line-height: 1.7; padding: 12px; margin-top: 4px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; }
 button:disabled { opacity: .5; cursor: wait; }
 audio { width: 100%; }
+fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 16px 0; padding: 12px 16px; }
+fieldset label { display: inline-block; margin-right: 18px; padding: 6px 0; }
+[hidden] { display: none !important; }
