@@ -35,7 +35,7 @@ function say(key) {
 }
 
 function player(clip) {
-  const audio = new Audio(`data/${clip.file}`);
+  const audio = new Audio(clip.src || `data/${clip.file}`);
   audio.preload = "metadata";
   playing.add(audio);
   // A lapse before the breaking point did not end the style, so it is drawn as a dip, not a failure.
@@ -140,6 +140,46 @@ function drawChart() {
   $("table").replaceChildren(el("table", {}, head, ...rows));
 }
 
+function normalPlayer(src) {
+  const audio = el("audio", { controls: true, src });
+  playing.add(audio);
+  return el("div", { className: "player" }, el("h3", { textContent: "The same line in a normal voice" }), audio);
+}
+
+function setUpTry() {
+  const line = $("line");
+  line.value = data.passages.secret;
+  const count = () => ($("count").textContent = `${line.value.trim().split(/\s+/).filter(Boolean).length} words`);
+  line.oninput = count;
+  count();
+  $("try").onsubmit = async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    button.disabled = true;
+    $("try-status").textContent = "Ustaad is listening… this takes a few seconds.";
+    $("try-result").replaceChildren();
+    try {
+      const response = await fetch("api/live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: line.value, style: $("style").value }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        const detail = Array.isArray(body.detail) ? body.detail[0].msg.replace("Value error, ", "") : body.detail;
+        throw new Error(detail);
+      }
+      const styled = player({ ...body, src: `data:audio/wav;base64,${body.styled}` });
+      $("try-result").replaceChildren(styled, normalPlayer(`data:audio/wav;base64,${body.plain}`));
+      $("try-status").textContent = "Done. Press Play.";
+    } catch (error) {
+      $("try-status").textContent = error.message || "Something went wrong. Please try again.";
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
 async function start() {
   try {
     const response = await fetch("data/endurance.json");
@@ -159,6 +199,7 @@ async function start() {
   options("take", unique("take"), (t) => `Take ${t}`);
   showClips();
   drawChart();
+  setUpTry();
 }
 
 start();

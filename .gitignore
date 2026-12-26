@@ -11,5 +11,3 @@ __pycache__/
 .pytest_cache/
 .superpowers/
 
-# Generated audio and results: publish only when the user says so
-public/data/

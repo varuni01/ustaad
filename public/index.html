@@ -43,6 +43,23 @@
     <details><summary>Read the passage</summary><p id="text" lang="hi"></p></details>
   </section>
 
+  <section aria-labelledby="try-h">
+    <h2 id="try-h"><span lang="hi">अब आपकी बारी</span> · Your turn</h2>
+    <p>Write a line in Hindi and choose a style. Ustaad hears it in that style and in a normal voice.
+      Longer lines are harder.</p>
+    <form id="try">
+      <label for="line">Your line</label>
+      <textarea id="line" lang="hi" rows="4" maxlength="400" required></textarea>
+      <div class="row">
+        <label>Style <select id="style"><option value="whisper">Whisper</option><option value="shout">Shout</option></select></label>
+        <button type="submit">Test it</button>
+        <span class="state" id="count"></span>
+      </div>
+    </form>
+    <p id="try-status" role="status"></p>
+    <div id="try-result"></div>
+  </section>
+
   <section aria-labelledby="map-h">
     <h2 id="map-h"><span lang="hi">उस्ताद का हिसाब</span> · The endurance map</h2>
     <p>Share of speech still in the requested style, from the start of the passage to the end.</p>
