@@ -19,8 +19,10 @@ PARTS = 11
 
 def build(clips, out, passages):
     """Files are named <voice>-<passage>-<style>-<take>.wav, with one plain take per voice and passage."""
-    shutil.rmtree(out, ignore_errors=True)
-    (out / "audio").mkdir(parents=True)
+    # Delete files, not folders: cloud sync can hold a folder open and make removing it fail.
+    (out / "audio").mkdir(parents=True, exist_ok=True)
+    for old in (out / "audio").glob("*.wav"):
+        old.unlink()
     records, timelines = [], {style: [] for style in (*STYLES, "normal speech")}
     for path in sorted(clips.glob("*.wav")):
         voice, passage, style, take = path.stem.split("-")
