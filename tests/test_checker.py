@@ -159,3 +159,8 @@ def test_other_ways_of_writing_the_same_speech_pass(expected, heard):
 )
 def test_tolerance_does_not_hide_real_mistakes(expected, heard, kind):
     assert check_words(expected, heard).kind == kind
+
+
+@pytest.mark.parametrize("hindi, english", [("पुलिस", "police"), ("ऑफ़िस", "office"), ("साइकिल", "cycle")])
+def test_soft_c_sounds_like_s(hindi, english):
+    assert check_words(f"मेरा {hindi} है", f"मेरा {english} है").passed

@@ -32,7 +32,7 @@ DEFAULT_DAILY_CAP = 30
 UNAVAILABLE = "Live practice is not available right now. The recordings above still play."
 NO_LINE = "Sarvam 105B could not write a line this time. Try again, or write your own."
 
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class LineRequest(BaseModel):

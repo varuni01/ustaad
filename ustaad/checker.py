@@ -152,6 +152,7 @@ def _sound(word):
     if word.isascii():
         for old, new in (("sch", "sk"), ("ph", "f"), ("sh", "s"), ("ch", "C"), ("ck", "k"), ("x", "ks")):
             word = word.replace(old, new)
+        word = re.sub("c(?=[eiy])", "s", word)  # police, office
         word = word.translate(str.maketrans("cqwz", "kkvj")).replace("C", "c")
         outline = re.sub(r"[aeiouy]|(?<=[bdgkpt])h", "", word)
     else:

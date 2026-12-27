@@ -1,5 +1,7 @@
 # Ustaad
 
+**[Try it live](https://ustaad-ten.vercel.app)**
+
 **How long can a voice stay in character?**
 
 Ustaad is a strict music teacher for Sarvam's latest TTS model. He asks it to perform long lines in a style,

@@ -184,3 +184,8 @@ def test_default_limit_is_30_a_day(setup, monkeypatch):
     monkeypatch.delenv("LIVE_DAILY_CAP", raising=False)
     client, _, _ = setup
     assert [ask(client).status_code for _ in range(31)] == [200] * 30 + [429]
+
+
+def test_api_docs_are_not_public(setup):
+    client, _, _ = setup
+    assert [client.get(p).status_code for p in ("/docs", "/redoc", "/openapi.json")] == [404] * 3
