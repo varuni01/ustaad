@@ -11,8 +11,9 @@ Sarvam Year-End Hackathon. All voices are AI-generated.
 | Product | Job |
 |---|---|
 | Bulbul | Performs every line |
-| Saaras | Writes down what was heard |
-| Sarvam 105B | Writes new challenges |
+| Saaras | Checks that every word was spoken |
+| Sarvam 105B | Writes new lines and challenges |
+| Mayura | Translates the passages into ten more languages |
 
 ## Setup
 

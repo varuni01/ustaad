@@ -1,4 +1,4 @@
-"""The one server function: test a visitor's line live.
+"""The live part: 105B writes a line, the voice performs it, Saaras checks the words.
 
 Pages and recordings are static files in public/. On Vercel they are served directly;
 on your own computer this app serves them too:  python -m uvicorn app:app
@@ -7,6 +7,8 @@ on your own computer this app serves them too:  python -m uvicorn app:app
 import base64
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -16,24 +18,29 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
+from ustaad.checker import check_words
 from ustaad.endurance import endurance
+from ustaad.line_writer import MAX_CHARS, write_line
 from ustaad.live_limits import MemoryStore, acquire, release
 from ustaad.sarvam_client import BudgetExceeded, SarvamClient, ServiceError
 
 load_dotenv()
 
 VOICE = "roopa_hi_narration"
-MAX_CHARS = 400  # the model takes 500, tag included
 BUDGET_PER_TEST_RS = 5
-DEFAULT_DAILY_CAP = 60
+DEFAULT_DAILY_CAP = 30
 UNAVAILABLE = "Live practice is not available right now. The recordings above still play."
+NO_LINE = "Sarvam 105B could not write a line this time. Try again, or write your own."
 
 app = FastAPI()
 
 
-class Line(BaseModel):
-    text: str
+class LineRequest(BaseModel):
     style: Literal["whisper", "shout"]
+
+
+class Line(LineRequest):
+    text: str
 
     @field_validator("text")
     @classmethod
@@ -68,24 +75,51 @@ def get_store():
     return _memory_store()
 
 
-@app.post("/api/live")
-def live(line: Line, voice=Depends(get_voice), store=Depends(get_store)):
+@contextmanager
+def limited(store, kind):
+    """Run one paid request, or refuse it before anything is spent."""
     cap = int(os.environ.get("LIVE_DAILY_CAP", DEFAULT_DAILY_CAP))
     try:
-        state = acquire(store, cap)
+        state = acquire(store, cap, kind)
     except Exception:
         raise HTTPException(503, UNAVAILABLE) from None
     if state == "busy":
-        raise HTTPException(429, "Ustaad is listening to someone else. Try again in a moment.")
+        raise HTTPException(429, "Ustaad is busy with someone else. Try again in a moment.")
     if state == "capped":
         raise HTTPException(429, "Today's live tests are used up. The recordings above still play.")
     try:
-        plain = voice.speak(line.text, "hi-IN", VOICE)
-        styled = voice.speak(f"<{line.style}>{line.text}", "hi-IN", VOICE)
+        yield
     except (ServiceError, BudgetExceeded):
         raise HTTPException(503, UNAVAILABLE) from None
     finally:
-        release(store)
+        release(store, kind)
+
+
+def hear(voice, wav, text):
+    """What Saaras heard. The style result stands even if this check fails."""
+    try:
+        heard = voice.listen(wav, "hi-IN")
+    except (ServiceError, BudgetExceeded):
+        return {"heard": None, "words_heard": None}
+    return {"heard": heard, "words_heard": check_words(text, heard).passed}
+
+
+@app.post("/api/line")
+def line(request: LineRequest, client=Depends(get_voice), store=Depends(get_store)):
+    with limited(store, "line"):
+        try:
+            return {"text": write_line(client, request.style)}
+        except (ServiceError, BudgetExceeded):
+            raise HTTPException(503, NO_LINE) from None
+
+
+@app.post("/api/live")
+def live(line: Line, voice=Depends(get_voice), store=Depends(get_store)):
+    with limited(store, "live"):
+        texts = (line.text, f"<{line.style}>{line.text}")
+        with ThreadPoolExecutor(2) as pool:
+            plain, styled = pool.map(lambda text: voice.speak(text, "hi-IN", VOICE), texts)
+        heard = hear(voice, styled, line.text)
     words = len(line.text.split())
     result = endurance(line.style, styled, plain, words)
     return {
@@ -95,6 +129,7 @@ def live(line: Line, voice=Depends(get_voice), store=Depends(get_store)):
         "timeline": result.timeline,
         "styled": base64.b64encode(styled).decode(),
         "plain": base64.b64encode(plain).decode(),
+        **heard,
     }
 
 

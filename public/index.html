@@ -45,13 +45,14 @@
 
   <section aria-labelledby="try-h">
     <h2 id="try-h"><span lang="hi">अब आपकी बारी</span> · Your turn</h2>
-    <p>Write a line in Hindi and choose a style. Ustaad hears it in that style and in a normal voice.
-      Longer lines are harder.</p>
+    <p>Choose a style, then write a Hindi line or let Sarvam 105B write one. The voice performs it, Ustaad times how long
+      the style lasts, and Saaras checks the words. Longer lines are harder, and every take is different.</p>
     <form id="try">
       <label for="line">Your line</label>
       <textarea id="line" lang="hi" rows="4" maxlength="400" required></textarea>
       <div class="row">
         <label>Style <select id="style"><option value="whisper">Whisper</option><option value="shout">Shout</option></select></label>
+        <button type="button" id="write">Write one for me</button>
         <button type="submit">Test it</button>
         <span class="state" id="count"></span>
       </div>

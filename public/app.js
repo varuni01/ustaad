@@ -146,37 +146,60 @@ function normalPlayer(src) {
   return el("div", { className: "player" }, el("h3", { textContent: "The same line in a normal voice" }), audio);
 }
 
+async function post(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = Array.isArray(reply.detail) ? reply.detail[0].msg.replace("Value error, ", "") : reply.detail;
+    throw new Error(detail || "Something went wrong. Please try again.");
+  }
+  return reply;
+}
+
+function heardNote({ words_heard: allHeard, heard, style }) {
+  if (allHeard === null) return "Saaras could not check the words this time.";
+  if (allHeard) return "Saaras heard every word.";
+  const care = style === "whisper" ? " It can mishear a whisper, so this is not counted against the voice." : "";
+  return el("span", {}, "Saaras heard something different: ", el("span", { lang: "hi", textContent: `“${heard}”` }), care);
+}
+
 function setUpTry() {
   const line = $("line");
   line.value = data.passages.secret;
   const count = () => ($("count").textContent = `${line.value.trim().split(/\s+/).filter(Boolean).length} words`);
   line.oninput = count;
   count();
-  $("try").onsubmit = async (event) => {
-    event.preventDefault();
-    const button = event.submitter;
-    button.disabled = true;
-    $("try-status").textContent = "Ustaad is listening… this takes a few seconds.";
-    $("try-result").replaceChildren();
+  const run = async (message, work) => {
+    const buttons = $("try").querySelectorAll("button");
+    buttons.forEach((button) => (button.disabled = true));
+    $("try-status").textContent = message;
     try {
-      const response = await fetch("api/live", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: line.value, style: $("style").value }),
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        const detail = Array.isArray(body.detail) ? body.detail[0].msg.replace("Value error, ", "") : body.detail;
-        throw new Error(detail);
-      }
-      const styled = player({ ...body, src: `data:audio/wav;base64,${body.styled}` });
-      $("try-result").replaceChildren(styled, normalPlayer(`data:audio/wav;base64,${body.plain}`));
-      $("try-status").textContent = "Done. Press Play.";
+      $("try-status").textContent = await work();
     } catch (error) {
-      $("try-status").textContent = error.message || "Something went wrong. Please try again.";
+      $("try-status").textContent = error.message;
     } finally {
-      button.disabled = false;
+      buttons.forEach((button) => (button.disabled = false));
     }
+  };
+  $("write").onclick = () =>
+    run("Sarvam 105B is writing a line…", async () => {
+      line.value = (await post("api/line", { style: $("style").value })).text;
+      count();
+      return "Here is a new line. Change it if you like, then press Test it.";
+    });
+  $("try").onsubmit = (event) => {
+    event.preventDefault();
+    $("try-result").replaceChildren();
+    run("Ustaad is listening… this can take up to half a minute.", async () => {
+      const body = await post("api/live", { text: line.value, style: $("style").value });
+      const styled = player({ ...body, src: `data:audio/wav;base64,${body.styled}` });
+      $("try-result").replaceChildren(styled, el("p", {}, heardNote(body)), normalPlayer(`data:audio/wav;base64,${body.plain}`));
+      return "Done. Press Play.";
+    });
   };
 }
 
